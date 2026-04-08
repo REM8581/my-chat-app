@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Secret Chat</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; }
+        .screen { display: none; }
+        #password-screen { display: block; } 
+        #messages { border: 1px solid #ccc; height: 150px; padding: 10px; margin-bottom: 10px; overflow-y: auto; }
+        .controls { margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="password-screen" class="screen">
+        <h2>Enter Website Password</h2>
+        <input type="password" id="entry-pass" placeholder="Hint: 1234">
+        <button onclick="checkEntry()">Enter</button>
+    </div>
+
+    <div id="username-screen" class="screen">
+        <h2>Create Username</h2>
+        <input type="text" id="username-input" placeholder="Your name">
+        <button onclick="setUsername()">Start Chatting</button>
+    </div>
+
+    <div id="chat-screen" class="screen">
+        <div class="controls">
+            <button onclick="joinRoom('room1')">Room 1 (Unlocked)</button>
+            <button onclick="joinRoom2()">Room 2 (Locked)</button>
+            <span id="current-room-label" style="font-weight:bold; margin-left:10px;">Current: Room 1</span>
+        </div>
+        <div id="messages"></div>
+        <input type="text" id="msg-input" placeholder="Type a message...">
+        <button onclick="sendMessage()">Send</button>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let myUsername = "";
+        let currentRoom = "room1";
+
+        function checkEntry() {
+            if (document.getElementById('entry-pass').value === '1234') {
+                document.getElementById('password-screen').style.display = 'none';
+                document.getElementById('username-screen').style.display = 'block';
+            } else {
+                alert("Wrong password!");
+            }
+        }
+
+        function setUsername() {
+            myUsername = document.getElementById('username-input').value;
+            if (myUsername.trim() === "") return alert("Please enter a name");
+            document.getElementById('username-screen').style.display = 'none';
+            document.getElementById('chat-screen').style.display = 'block';
+            joinRoom('room1');
+        }
+
+        function joinRoom2() {
+            const pass = prompt("Enter Room 2 Password (Hint: secret):");
+            if (pass === "secret") joinRoom('room2');
+            else alert("Wrong room password!");
+        }
+
+        function joinRoom(room) {
+            currentRoom = room;
+            document.getElementById('messages').innerHTML = ""; 
+            document.getElementById('current-room-label').innerText = "Current: " + (room === 'room1' ? "Room 1" : "Room 2");
+            socket.emit('join_room', room);
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('msg-input');
+            if (input.value.trim() === "") return;
+            socket.emit('send_message', {
+                room: currentRoom,
+                username: myUsername,
+                text: input.value
+            });
+            input.value = ""; 
+        }
+
+        function displayMessage(msg) {
+            const msgDiv = document.getElementById('messages');
+            msgDiv.innerHTML += `<div><strong>${msg.username}:</strong> ${msg.text}</div>`;
+        }
+
+        socket.on('load_history', (history) => {
+            history.forEach(msg => displayMessage(msg));
+        });
+
+        socket.on('receive_message', (msg) => {
+            displayMessage(msg);
+        });
+    </script>
+</body>
+</html>
